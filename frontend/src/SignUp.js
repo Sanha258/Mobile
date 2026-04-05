@@ -1,101 +1,121 @@
-
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, Alert } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import CustomAlert from './components/CustomAlert';
+import { View, Text, TextInput, Pressable, StyleSheet, Alert, ActivityIndicator } from 'react-native';
+import { authService } from './services/api';
 
 export default function SignUp({ navigation }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [alertVisible, setAlertVisible] = useState(false);
-  const [alertMessage, setAlertMessage] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const showAlert = (message) => {
-    setAlertMessage(message);
-    setAlertVisible(true);
-  };
-
-  const isFormValid = name.trim() !== '' && email.trim() !== '' && password.trim() !== '' && confirmPassword.trim() !== '' && password === confirmPassword;
+  const isFormValid = name.trim() !== '' && 
+                      email.trim() !== '' && 
+                      password.trim() !== '' && 
+                      confirmPassword.trim() !== '' && 
+                      password === confirmPassword;
 
   const handleRegister = async () => {
     if (!isFormValid) {
-      Alert.alert('Atenção', 'Preencha todos os campos corretamente e verifique se as senhas coincidem.');
+      if (password !== confirmPassword) {
+        Alert.alert('Atenção', 'As senhas não coincidem.');
+      } else {
+        Alert.alert('Atenção', 'Preencha todos os campos corretamente.');
+      }
       return;
     }
 
+    // Validar email com regex
+    const emailRegex = /^[^\s@]+@([^\s@.,]+\.)+[^\s@.,]{2,}$/;
+    if (!emailRegex.test(email)) {
+      Alert.alert('Erro', 'Digite um email válido (ex: usuario@email.com)');
+      return;
+    }
+
+    // Validar tamanho da senha
+    if (password.length < 6) {
+      Alert.alert('Erro', 'A senha deve ter pelo menos 6 caracteres');
+      return;
+    }
+
+    setLoading(true);
     try {
+      const response = await authService.signup({ 
+        name, 
+        email, 
+        password, 
+        confirmPassword 
+      });
       
-      const usersJson = await AsyncStorage.getItem('users');
-      const users = usersJson ? JSON.parse(usersJson) : [];
-
-      if (users.some(user => user.email === email)) {
-        Alert.alert('Erro', 'Este e-mail já está cadastrado.');
-        return;
-      }
-
-      const newUser = { name, email, password };
-      users.push(newUser);
-      await AsyncStorage.setItem('users', JSON.stringify(users));
-
-      showAlert('Cadastro realizado com sucesso!');
-
+      Alert.alert('Sucesso', response.message);
+      
+      // Navegar para login com email preenchido
       setTimeout(() => {
         navigation.navigate('SignIn', { email });
       }, 1500);
+      
     } catch (error) {
-      console.warn('Erro ao salvar usuário', error);
-      Alert.alert('Erro', 'Não foi possível realizar o cadastro.');
+      console.error('Erro no cadastro:', error);
+      const errorMessage = error.response?.data?.error || 'Erro ao realizar cadastro. Tente novamente.';
+      Alert.alert('Erro', errorMessage);
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
     <View style={styles.container}>
-      <CustomAlert
-        visible={alertVisible}
-        message={alertMessage}
-        onHide={() => setAlertVisible(false)}
-      />
       <Text style={styles.title}>SIGN UP</Text>
       <View style={styles.inputContainer}>
         <TextInput
           style={styles.input}
-          placeholder="Nome"
+          placeholder="Nome completo"
+          placeholderTextColor="#666"
           value={name}
           onChangeText={setName}
+          editable={!loading}
         />
         <TextInput
           style={styles.input}
           placeholder="E-mail"
+          placeholderTextColor="#666"
           value={email}
           onChangeText={setEmail}
           autoCapitalize="none"
           keyboardType="email-address"
+          editable={!loading}
         />
         <TextInput
           style={styles.input}
-          placeholder="Senha"
+          placeholder="Senha (mínimo 6 caracteres)"
+          placeholderTextColor="#666"
           secureTextEntry
           value={password}
           onChangeText={setPassword}
+          editable={!loading}
         />
         <TextInput
           style={styles.input}
           placeholder="Confirmar Senha"
+          placeholderTextColor="#666"
           secureTextEntry
           value={confirmPassword}
           onChangeText={setConfirmPassword}
+          editable={!loading}
         />
       </View>
       <Pressable
-        style={[styles.button, !isFormValid && styles.buttonDisabled]}
+        style={[styles.button, (!isFormValid || loading) && styles.buttonDisabled]}
         onPress={handleRegister}
-        disabled={!isFormValid}
+        disabled={!isFormValid || loading}
       >
-        <Text style={styles.buttonText}>REGISTRAR</Text>
+        {loading ? (
+          <ActivityIndicator color="#fff" />
+        ) : (
+          <Text style={styles.buttonText}>REGISTRAR</Text>
+        )}
       </Pressable>
-      <Pressable style={styles.backLink} onPress={() => navigation.navigate('SignIn')}>
+      <Pressable style={styles.backLink} onPress={() => navigation.navigate('SignIn')} disabled={loading}>
         <Text style={styles.backLinkText}>Voltar</Text>
       </Pressable>
     </View>
@@ -127,7 +147,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 12,
     fontSize: 16,
-    backgroundColor: '#61d7ec',
+    backgroundColor: '#f5f5f5',
   },
   button: {
     backgroundColor: '#1976D2',
