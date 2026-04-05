@@ -1,24 +1,17 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, Alert } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import CustomAlert from './components/CustomAlert';
+import { View, Text, TextInput, Pressable, StyleSheet, Alert, ActivityIndicator } from 'react-native';
+import { authService } from './services/api';
 
 export default function SignIn({ navigation, route }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [alertVisible, setAlertVisible] = useState(false);
-  const [alertMessage, setAlertMessage] = useState('');
+  const [loading, setLoading] = useState(false);
 
   React.useEffect(() => {
     if (route.params?.email) {
       setEmail(route.params.email);
     }
   }, [route.params?.email]);
-
-  const showAlert = (message) => {
-    setAlertMessage(message);
-    setAlertVisible(true);
-  };
 
   const isFormValid = email.trim() !== '' && password.trim() !== '';
 
@@ -28,60 +21,67 @@ export default function SignIn({ navigation, route }) {
       return;
     }
 
+    setLoading(true);
     try {
-      const usersJson = await AsyncStorage.getItem('users');
-      const users = usersJson ? JSON.parse(usersJson) : [];
-
-      const user = users.find(u => u.email === email && u.password === password);
-      if (user) {
-        showAlert('SignIn realizado com sucesso!');
-        setTimeout(() => {
-          navigation.replace('Home');
-        }, 1500);
-      } else {
-        Alert.alert('Erro', 'E-mail ou senha inválidos.');
-      }
+      const response = await authService.signin({ email, password });
+      
+      // Salvar token e dados do usuário
+      await authService.saveUserData(response.token, response.user);
+      
+      Alert.alert('Sucesso', response.message);
+      
+      // Navegar para Home
+      setTimeout(() => {
+        navigation.replace('Home');
+      }, 1000);
+      
     } catch (error) {
-      console.warn('Erro ao buscar usuários', error);
-      Alert.alert('Erro', 'Não foi possível realizar o login.');
+      console.error('Erro no login:', error);
+      const errorMessage = error.response?.data?.error || 'Erro ao realizar login. Tente novamente.';
+      Alert.alert('Erro', errorMessage);
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
     <View style={styles.container}>
-      <CustomAlert
-        visible={alertVisible}
-        message={alertMessage}
-        onHide={() => setAlertVisible(false)}
-      />
       <Text style={styles.title}>SIGN IN</Text>
       <View style={styles.inputContainer}>
         <TextInput
           style={styles.input}
           placeholder="E-mail"
+          placeholderTextColor="#666"
           value={email}
           onChangeText={setEmail}
           autoCapitalize="none"
           keyboardType="email-address"
+          editable={!loading}
         />
         <TextInput
           style={styles.input}
           placeholder="Senha"
+          placeholderTextColor="#666"
           secureTextEntry
           value={password}
           onChangeText={setPassword}
+          editable={!loading}
         />
       </View>
       <Pressable
-        style={[styles.button, !isFormValid && styles.buttonDisabled]}
+        style={[styles.button, (!isFormValid || loading) && styles.buttonDisabled]}
         onPress={handleLogin}
-        disabled={!isFormValid}
+        disabled={!isFormValid || loading}
       >
-        <Text style={styles.buttonText}>ENTRAR</Text>
+        {loading ? (
+          <ActivityIndicator color="#fff" />
+        ) : (
+          <Text style={styles.buttonText}>ENTRAR</Text>
+        )}
       </Pressable>
       <View style={styles.signupLink}>
         <Text style={styles.signupText}>Não tem uma conta? </Text>
-        <Pressable onPress={() => navigation.navigate('SignUp')}>
+        <Pressable onPress={() => navigation.navigate('SignUp')} disabled={loading}>
           <Text style={styles.signupLinkText}>Crie agora</Text>
         </Pressable>
       </View>
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 12,
     fontSize: 16,
-    backgroundColor: '#61d7ec',
+    backgroundColor: '#f5f5f5',
   },
   button: {
     backgroundColor: '#1976D2',
