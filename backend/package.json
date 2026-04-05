@@ -1,8 +1,8 @@
 
 {
-  "name": "password-manager-backend",
+  "name": "backend",
   "version": "1.0.0",
-  "description": "Password Manager Backend API",
+  "description": "Password Backend API",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
