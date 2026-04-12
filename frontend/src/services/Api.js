@@ -1,11 +1,39 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
-// Configuração da API
-// Para Android emulador: http://10.0.2.2:3000
-// Para iOS emulador: http://localhost:3000
-// Para dispositivo físico: IP da sua máquina na rede local
-const API_URL = 'http://10.0.2.2:3000/api'; // Android emulator
+// 🔁 SUBSTITUA PELO IP REAL DO SEU COMPUTADOR NA REDE LOCAL
+const LOCAL_IP = '192.168.2.108';
+
+/**
+ * Detecta o ambiente e retorna a URL correta da API
+ * - Web: localhost
+ * - Emulador Android: 10.0.2.2
+ * - Dispositivo físico (Expo Go): IP da máquina na mesma rede
+ * - iOS Simulator: localhost
+ */
+const getApiUrl = () => {
+  // Expo Go no dispositivo físico (LAN)
+  if (Constants.executionEnvironment === 'storeClient' && Platform.OS !== 'web') {
+    return `http://${LOCAL_IP}:3000/api`;
+  }
+  
+  // Emulador Android
+  if (Platform.OS === 'android' && !Constants.isDevice) {
+    return 'http://10.0.2.2:3000/api';
+  }
+  
+  // Web (navegador)
+  if (Platform.OS === 'web') {
+    return 'http://localhost:3000/api';
+  }
+  
+  // iOS Simulator ou fallback
+  return 'http://localhost:3000/api';
+};
+
+const API_URL = getApiUrl();
 
 const api = axios.create({
   baseURL: API_URL,

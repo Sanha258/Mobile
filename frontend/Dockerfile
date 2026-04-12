@@ -2,9 +2,6 @@ FROM node:20-alpine
 
 WORKDIR /app
 
-# Instalar Expo CLI
-RUN npm install -g expo-cli
-
 # Copiar arquivos de dependências
 COPY package*.json ./
 
@@ -15,9 +12,10 @@ RUN npm install
 COPY . .
 
 # Expor porta do Metro bundler
+EXPOSE 8081
 EXPOSE 19000
 EXPOSE 19001
 EXPOSE 19002
 
 # Comando para iniciar o Expo
-CMD ["expo", "start", "--tunnel"]
+CMD ["npx","expo", "start", "--lan"]

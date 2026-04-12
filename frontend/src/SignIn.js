@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, Alert, ActivityIndicator } from 'react-native';
-import { authService } from './services/api';
+import { authService } from './services/Api';
 
 export default function SignIn({ navigation, route }) {
   const [email, setEmail] = useState('');

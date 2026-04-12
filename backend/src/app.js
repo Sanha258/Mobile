@@ -4,8 +4,16 @@ const authRoutes = require('./routes/authRoutes');
 
 const app = express();
 
+// Configuração flexível de CORS para desenvolvimento
+const corsOptions = {
+  origin: true, // permite qualquer origem
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+};
+
 // Middlewares
-app.use(cors());
+app.use(cors(corsOptions));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
