@@ -23,16 +23,11 @@ expo-clipboard para copiar senhas
 Pré-requisitos
 Node.js (versão 14 ou superior)
 
-npm ou yarn
-Expo CLI globalmente instalado: npm install -g expo-cli
-Um emulador Android/iOS ou dispositivo físico com o aplicativo Expo Go instalado
 
-🚀 Como Rodar o Projeto
+🚀 Como Rodar o Projeto pelo docker
 1 - Clone o repositório
-2 - instale as dependencias: npm install ou yarn install;
-3 - inicie o servidor expo: npx expo start ou expo start;
-4 - execute no disposito/emulador: 
-    Escaneie o QR Code com o aplicativo Expo Go (Android) ou com a câmera do iPhone (iOS).
-    pressione a para abrir no emulador Android (caso configurado) ou i para iOS.
-    ou se for web: copie o endereço ex: http://localhost:8081
+2 - instale as dependencias no diretorio frontend: npm install ou npx install;
+3 - volta para raiz do projeto (Mobile);
+4 - execute: docker compose up --build para subir;
+   
 
