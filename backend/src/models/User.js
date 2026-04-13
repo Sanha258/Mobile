@@ -55,4 +55,8 @@ User.prototype.comparePassword = async function(candidatePassword) {
   return await bcrypt.compare(candidatePassword, this.password);
 };
 
+User.associate = (models) => {
+  User.hasMany(models.Password, { foreignKey: 'user_id', as: 'passwords' });
+};
+
 module.exports = User;

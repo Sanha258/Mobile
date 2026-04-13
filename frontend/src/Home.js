@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, Image, StyleSheet, Pressable, Alert, Modal, TextInput } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as Clipboard from 'expo-clipboard';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { authService, passwordService } from './services/Api';
 
 function makePassword(length = 12) {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+';
@@ -17,22 +17,7 @@ export default function Home({ navigation }) {
   const [password, setPassword] = useState('');
   const [modalVisible, setModalVisible] = useState(false);
   const [appName, setAppName] = useState('');
-
-  const savePassword = async (pw, name) => {
-    try {
-      const existing = await AsyncStorage.getItem('history');
-      const arr = existing ? JSON.parse(existing) : [];
-      const newEntry = {
-        password: pw,
-        appName: name,
-        timestamp: Date.now(),
-      };
-      arr.unshift(newEntry);
-      await AsyncStorage.setItem('history', JSON.stringify(arr));
-    } catch (e) {
-      console.warn('could not save password', e);
-    }
-  };
+  const [saving, setSaving] = useState(false);
 
   const handleGenerate = () => {
     const pw = makePassword();
@@ -55,18 +40,52 @@ export default function Home({ navigation }) {
     }
   };
 
-  const handleCreate = () => {
+  const handleCreate = async () => {
     if (appName.trim() === '') {
       Alert.alert('Atenção', 'Informe o nome do aplicativo');
       return;
     }
-    savePassword(password, appName);
-    setModalVisible(false);
-    Alert.alert('Salvo', 'Senha salva com sucesso!');
+
+    setSaving(true);
+    try {
+      await passwordService.savePassword(appName.trim(), password);
+      Alert.alert('Salvo', 'Senha salva com sucesso!');
+      setModalVisible(false);
+      // Opcional: limpar a senha após salvar (descomente se quiser)
+      // setPassword('');
+    } catch (error) {
+      console.error('Erro ao salvar senha:', error);
+      const errorMessage = error.response?.data?.error || 'Erro ao salvar senha. Tente novamente.';
+      Alert.alert('Erro', errorMessage);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    Alert.alert(
+      'Sair',
+      'Tem certeza que deseja sair?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Sair',
+          style: 'destructive',
+          onPress: async () => {
+            await authService.logout();
+            navigation.replace('SignIn');
+          }
+        }
+      ]
+    );
   };
 
   return (
     <View style={styles.container}>
+      <Pressable style={styles.logoutButton} onPress={handleLogout}>
+        <Text style={styles.logoutText}>Sair</Text>
+      </Pressable>
+
       <Text style={styles.title}>GERADOR DE SENHA</Text>
       <Image style={styles.image} source={require('./pass.png')} />
 
@@ -100,7 +119,7 @@ export default function Home({ navigation }) {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContainer}>
-            <Text style={styles.modalTitle}>Cadastro de Senhas</Text>
+            <Text style={styles.modalTitle}>Salvar Senha</Text>
             <TextInput
               style={[styles.input, styles.disabledInput]}
               value={password}
@@ -112,17 +131,18 @@ export default function Home({ navigation }) {
               placeholder="Nome do aplicativo (ex: Facebook)"
               value={appName}
               onChangeText={setAppName}
+              autoCapitalize="words"
             />
             <View style={styles.modalButtons}>
               <Pressable style={styles.modalButtonCancel} onPress={() => setModalVisible(false)}>
                 <Text style={styles.modalButtonText}>Cancelar</Text>
               </Pressable>
               <Pressable
-                style={[styles.modalButtonCreate, appName.trim() === '' && styles.buttonDisabled]}
+                style={[styles.modalButtonCreate, (appName.trim() === '' || saving) && styles.buttonDisabled]}
                 onPress={handleCreate}
-                disabled={appName.trim() === ''}
+                disabled={appName.trim() === '' || saving}
               >
-                <Text style={styles.modalButtonText}>Criar</Text>
+                <Text style={styles.modalButtonText}>{saving ? 'Salvando...' : 'Salvar'}</Text>
               </Pressable>
             </View>
           </View>
@@ -141,6 +161,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 20,
+  },
+  logoutButton: {
+    position: 'absolute',
+    top: 50,
+    right: 20,
+    backgroundColor: '#f44336',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    zIndex: 1,
+  },
+  logoutText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: 'bold',
   },
   title: {
     color: '#0057D9',
@@ -264,6 +299,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   buttonDisabled: {
-    backgroundColor: '#4CAF50',
+    backgroundColor: '#a0a0a0',
+    opacity: 0.7,
   },
 });

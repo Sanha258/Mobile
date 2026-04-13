@@ -1,47 +1,51 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable, FlatList, Alert } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
+import { passwordService } from './services/Api';
 
 export default function History({ navigation }) {
   const [items, setItems] = useState([]);
   const [visibleStates, setVisibleStates] = useState([]);
+  const [loading, setLoading] = useState(false);
 
   const loadHistory = async () => {
+    setLoading(true);
     try {
-      const existing = await AsyncStorage.getItem('history');
-      let arr = existing ? JSON.parse(existing) : [];
+      const data = await passwordService.getPasswords();
+      setItems(data);
+      setVisibleStates(new Array(data.length).fill(false));
+    } catch (error) {
+      console.error('Erro ao carregar senhas:', error);
+      Alert.alert('Erro', 'Não foi possível carregar as senhas salvas.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
-      arr = arr.map(item => {
-        if (typeof item === 'string') {
-          return { password: item, appName: 'Sem nome', timestamp: Date.now() };
+  const deleteItem = async (id, index) => {
+    Alert.alert(
+      'Confirmar exclusão',
+      'Tem certeza que deseja excluir esta senha?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Excluir',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await passwordService.deletePassword(id);
+              const newItems = [...items];
+              newItems.splice(index, 1);
+              setItems(newItems);
+              setVisibleStates(new Array(newItems.length).fill(false));
+            } catch (error) {
+              console.error('Erro ao excluir:', error);
+              Alert.alert('Erro', 'Não foi possível excluir a senha.');
+            }
+          }
         }
-        return item;
-      });
-
-      setItems(arr);
-      setVisibleStates(new Array(arr.length).fill(false));
-    } catch (e) {
-      console.warn('could not load history', e);
-    }
-  };
-
-  const clearHistory = async () => {
-    try {
-      await AsyncStorage.removeItem('history');
-      setItems([]);
-      setVisibleStates([]);
-    } catch (e) {
-      console.warn('could not clear history', e);
-    }
-  };
-
-  const deleteItem = async (index) => {
-    const newItems = [...items];
-    newItems.splice(index, 1);
-    await AsyncStorage.setItem('history', JSON.stringify(newItems));
-    setItems(newItems);
-    setVisibleStates(new Array(newItems.length).fill(false));
+      ]
+    );
   };
 
   const toggleVisibility = (index) => {
@@ -61,8 +65,8 @@ export default function History({ navigation }) {
   }, [navigation]);
 
   const renderItem = ({ item, index }) => {
-    if (!item || typeof item !== 'object' || !item.password) return null;
-    const appName = item.appName || 'Aplicativo';
+    if (!item) return null;
+    const appName = item.app_name || 'Aplicativo';
     const password = item.password;
     const isVisible = visibleStates[index];
 
@@ -77,7 +81,7 @@ export default function History({ navigation }) {
             <Pressable onPress={() => copyPassword(password)}>
               <Text style={styles.emoji}>📋</Text>
             </Pressable>
-            <Pressable onPress={() => deleteItem(index)}>
+            <Pressable onPress={() => deleteItem(item.id, index)}>
               <Text style={styles.emoji}>🗑️</Text>
             </Pressable>
           </View>
@@ -93,12 +97,14 @@ export default function History({ navigation }) {
     <View style={styles.container}>
       <Text style={styles.title}>HISTÓRICO DE SENHAS</Text>
 
-      {items.length === 0 ? (
-        <Text style={styles.emptyText}>Nenhuma senha gerada ainda</Text>
+      {loading ? (
+        <Text style={styles.emptyText}>Carregando...</Text>
+      ) : items.length === 0 ? (
+        <Text style={styles.emptyText}>Nenhuma senha salva ainda</Text>
       ) : (
         <FlatList
           data={items}
-          keyExtractor={(_, index) => index.toString()}
+          keyExtractor={(item) => item.id}
           renderItem={renderItem}
           contentContainerStyle={styles.list}
         />
